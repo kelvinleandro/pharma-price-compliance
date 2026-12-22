@@ -1,3 +1,5 @@
+docs/
+
 # Python-generated files
 __pycache__/
 *.py[oc]
@@ -6,5 +8,24 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
-.venv
+# Virtual environments & tool caches
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & environment variables
+.env
+.env.*
+!.env.example
+secrets/
+
+# Local raw & generated datasets
+data/
+
+# dbt artifacts
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+
+# Local Airflow runtime logs
+logs/
