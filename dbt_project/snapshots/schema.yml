@@ -1,0 +1,33 @@
+version: 2
+
+snapshots:
+  - name: snp_cmed_prices
+    description: >
+      SCD Type 2 historical record of ANVISA CMED medication prices (PF and PMC across
+      ICMS rates 17%, 18%, 20%, and 22%). Uses timestamp strategy anchored on
+      reference_date and hard_deletes='invalidate' to close validity when an EAN is
+      discontinued from subsequent monthly catalogs.
+    columns:
+      - name: dbt_scd_id
+        description: "Surrogate primary key uniquely identifying each historical version."
+        data_tests:
+          - not_null
+          - unique
+      - name: ean
+        description: "13-digit EAN barcode identifying the medication presentation."
+        data_tests:
+          - not_null
+      - name: reference_month
+        description: "Competence month (YYYY-MM) that produced this version."
+        data_tests:
+          - not_null
+      - name: reference_date
+        description: "First calendar day of the competence month."
+        data_tests:
+          - not_null
+      - name: dbt_valid_from
+        description: "Inclusive start timestamp when this price version became effective."
+        data_tests:
+          - not_null
+      - name: dbt_valid_to
+        description: "Exclusive end timestamp when superseded or invalidated (NULL if current)."
