@@ -1,0 +1,55 @@
+version: 2
+
+sources:
+  - name: bronze_cmed
+    description: "Raw typed tables loaded from GCS bronze Parquet partitions into BigQuery."
+    schema: "{{ env_var('BQ_DATASET_BRONZE', 'bronze_cmed') }}"
+    tables:
+      - name: raw_cmed_prices
+        description: "Monthly ANVISA CMED medication price competence staged from GCS."
+        columns:
+          - name: ean
+            description: "13-digit EAN barcode uniquely identifying a medication presentation."
+            data_tests:
+              - not_null
+              - unique
+          - name: reference_month
+            description: "Competence reference month in YYYY-MM format."
+            data_tests:
+              - not_null
+          - name: reference_date
+            description: "First calendar day of the competence reference month (DATE)."
+            data_tests:
+              - not_null
+          - name: is_active
+            description: "Indicates whether the medication is active in the competence."
+            data_tests:
+              - not_null
+
+      - name: raw_pos_sales
+        description: "Daily simulated POS sales transactions from pharmacy branches across SC, SP, RJ, and MA."
+        columns:
+          - name: sale_id
+            description: "Unique POS sale identifier."
+            data_tests:
+              - not_null
+              - unique
+          - name: sale_date
+            description: "Calendar date of the POS sale."
+            data_tests:
+              - not_null
+          - name: ean
+            description: "13-digit EAN barcode of the medication sold."
+            data_tests:
+              - not_null
+          - name: icms_rate
+            description: "State ICMS tax rate applied at the selling branch (17, 18, 20, or 22)."
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: [17, 18, 20, 22]
+          - name: unit_sale_price
+            description: "Unit price charged to the consumer at POS."
+            data_tests:
+              - not_null

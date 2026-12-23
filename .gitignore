@@ -26,6 +26,8 @@ data/
 dbt_project/target/
 dbt_project/logs/
 dbt_project/dbt_packages/
+dbt_project/.user.yml
+.user.yml
 
 # Local Airflow runtime logs
 logs/

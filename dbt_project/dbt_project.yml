@@ -1,0 +1,30 @@
+name: "cmed_compliance"
+version: "1.0.0"
+config-version: 2
+
+profile: "cmed_compliance"
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  cmed_compliance:
+    silver:
+      +schema: "{{ env_var('BQ_DATASET_SILVER', 'silver_cmed') }}"
+      +materialized: view
+    gold:
+      +schema: "{{ env_var('BQ_DATASET_GOLD', 'gold_cmed') }}"
+      +materialized: table
+
+snapshots:
+  cmed_compliance:
+    +target_schema: "{{ env_var('BQ_DATASET_SNAPSHOTS', 'snapshots_cmed') }}"
+
+tests:
+  +schema: "{{ env_var('BQ_DATASET_AUDIT', 'audit_cmed') }}"
