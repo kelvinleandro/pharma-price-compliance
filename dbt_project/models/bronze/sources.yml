@@ -13,6 +13,40 @@ sources:
             data_tests:
               - not_null
               - unique
+          - name: substancia
+            description: "Active pharmaceutical ingredient(s) of the medication."
+          - name: laboratorio
+            description: "Manufacturer / pharmaceutical laboratory registered with ANVISA."
+          - name: produto
+            description: "Commercial brand or generic product name."
+          - name: apresentacao
+            description: "Dosage strength, pharmaceutical form, and package presentation."
+          - name: classe_terapeutica
+            description: "ANVISA therapeutic classification code and description."
+          - name: tipo_produto
+            description: "Product regulatory category (e.g., Novo, Genérico, Similar, Biológico)."
+          - name: regime_preco
+            description: "CMED pricing regime applied to the medication (Regulado or Liberado)."
+          - name: pf_sem_impostos
+            description: "Factory Price (Preço Fábrica) excluding ICMS taxes."
+          - name: pf_17
+            description: "Factory Price (PF) for states with 17% ICMS (e.g., SC)."
+          - name: pf_18
+            description: "Factory Price (PF) for states with 18% ICMS (e.g., SP)."
+          - name: pf_20
+            description: "Factory Price (PF) for states with 20% ICMS (e.g., RJ)."
+          - name: pf_22
+            description: "Factory Price (PF) for states with 22% ICMS (e.g., MA)."
+          - name: pmc_17
+            description: "Maximum Consumer Price (PMC) for states with 17% ICMS (NULL for hospital-restricted drugs)."
+          - name: pmc_18
+            description: "Maximum Consumer Price (PMC) for states with 18% ICMS (NULL for hospital-restricted drugs)."
+          - name: pmc_20
+            description: "Maximum Consumer Price (PMC) for states with 20% ICMS (NULL for hospital-restricted drugs)."
+          - name: pmc_22
+            description: "Maximum Consumer Price (PMC) for states with 22% ICMS (NULL for hospital-restricted drugs)."
+          - name: restricao_hospitalar
+            description: "True when the medication is restricted to hospital use (no retail PMC)."
           - name: reference_month
             description: "Competence reference month in YYYY-MM format."
             data_tests:
@@ -34,14 +68,16 @@ sources:
             data_tests:
               - not_null
               - unique
+          - name: sale_timestamp
+            description: "UTC timestamp when the POS transaction was recorded."
           - name: sale_date
             description: "Calendar date of the POS sale."
             data_tests:
               - not_null
-          - name: ean
-            description: "13-digit EAN barcode of the medication sold."
-            data_tests:
-              - not_null
+          - name: store_id
+            description: "Pharmacy branch identifier (e.g., SP-001, RJ-002)."
+          - name: store_state
+            description: "Brazilian state code (UF) where the pharmacy branch operates (SC, SP, RJ, MA)."
           - name: icms_rate
             description: "State ICMS tax rate applied at the selling branch (17, 18, 20, or 22)."
             data_tests:
@@ -50,6 +86,12 @@ sources:
                   arguments:
                     values: [17, 18, 20, 22]
                     quote: false
+          - name: ean
+            description: "13-digit EAN barcode of the medication sold."
+            data_tests:
+              - not_null
+          - name: quantity
+            description: "Number of units sold in the POS transaction."
           - name: unit_sale_price
             description: "Unit price charged to the consumer at POS."
             data_tests:
