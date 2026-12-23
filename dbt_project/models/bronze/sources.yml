@@ -49,6 +49,7 @@ sources:
               - accepted_values:
                   arguments:
                     values: [17, 18, 20, 22]
+                    quote: false
           - name: unit_sale_price
             description: "Unit price charged to the consumer at POS."
             data_tests:

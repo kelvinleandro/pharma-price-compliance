@@ -1,0 +1,124 @@
+version: 2
+
+models:
+  - name: stg_cmed_prices
+    description: >
+      Cleaned and typed SCD Type 2 CMED medication price versions sourced from
+      snp_cmed_prices. Normalizes hard-deleted validity end timestamps to the end
+      of the last active competence month for deterministic point-in-time joins.
+    columns:
+      - name: dbt_scd_id
+        description: "Unique surrogate key per historical CMED version."
+        data_tests:
+          - not_null
+          - unique
+      - name: ean
+        description: "13-digit EAN barcode."
+        data_tests:
+          - not_null
+      - name: reference_month
+        description: "Competence month (YYYY-MM)."
+        data_tests:
+          - not_null
+      - name: reference_date
+        description: "First calendar day of the competence month."
+        data_tests:
+          - not_null
+      - name: dbt_valid_from
+        description: "Inclusive start timestamp of version validity."
+        data_tests:
+          - not_null
+      - name: dbt_valid_to
+        description: "Exclusive end timestamp of version validity (NULL for current version)."
+      - name: is_current_version
+        description: "True when this row represents the latest active version of the EAN."
+        data_tests:
+          - not_null
+
+  - name: stg_pos_sales
+    description: >
+      Cleaned, typed, and deduplicated daily POS sales transactions from pharmacy
+      branches across SC, SP, RJ, and MA.
+    columns:
+      - name: sale_id
+        description: "Unique POS sale transaction identifier."
+        data_tests:
+          - not_null
+          - unique
+      - name: sale_timestamp
+        description: "UTC timestamp of the POS transaction."
+        data_tests:
+          - not_null
+      - name: sale_date
+        description: "Calendar date of the sale."
+        data_tests:
+          - not_null
+      - name: store_id
+        description: "Pharmacy branch identifier."
+        data_tests:
+          - not_null
+      - name: store_state
+        description: "Brazilian state code (UF) of the selling branch."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["SC", "SP", "RJ", "MA"]
+      - name: icms_rate
+        description: "State ICMS tax rate applied to the sale."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [17, 18, 20, 22]
+                quote: false
+      - name: ean
+        description: "13-digit EAN barcode of the sold medication."
+        data_tests:
+          - not_null
+      - name: quantity
+        description: "Units sold in the transaction."
+        data_tests:
+          - not_null
+      - name: unit_sale_price
+        description: "Unit price charged to the consumer at POS (NUMERIC)."
+        data_tests:
+          - not_null
+
+  - name: int_cmed_prices_by_icms
+    description: >
+      Intermediate table unpivoting each SCD Type 2 CMED version across the 4 target
+      ICMS rates (17%, 18%, 20%, 22%) with applicable PF and PMC prices for
+      point-in-time joins against POS sales.
+    columns:
+      - name: cmed_icms_version_id
+        description: "Unique surrogate key combining dbt_scd_id and icms_rate."
+        data_tests:
+          - not_null
+          - unique
+      - name: dbt_scd_id
+        description: "Foreign key to stg_cmed_prices version."
+        data_tests:
+          - not_null
+      - name: ean
+        description: "13-digit EAN barcode."
+        data_tests:
+          - not_null
+      - name: icms_rate
+        description: "ICMS tax rate (17, 18, 20, or 22)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [17, 18, 20, 22]
+                quote: false
+      - name: pf_applicable
+        description: "Factory Price (PF) applicable to this EAN, version, and ICMS rate."
+      - name: pmc_applicable
+        description: "Maximum Consumer Price (PMC) applicable to this EAN, version, and ICMS rate."
+      - name: dbt_valid_from
+        description: "Inclusive start timestamp of version validity."
+        data_tests:
+          - not_null
+      - name: dbt_valid_to
+        description: "Exclusive end timestamp of version validity (NULL for current version)."
