@@ -1,0 +1,118 @@
+version: 2
+
+models:
+  - name: dim_medication_history
+    description: >
+      SCD Type 2 medication catalog dimension containing historical ANVISA CMED
+      prices (PF and PMC) and effective validity windows.
+    columns:
+      - name: medication_version_sk
+        description: "Surrogate key uniquely identifying each historical medication version."
+        data_tests:
+          - not_null
+          - unique
+      - name: ean
+        description: "13-digit EAN barcode."
+        data_tests:
+          - not_null
+      - name: valid_from
+        description: "Inclusive start timestamp of version validity."
+        data_tests:
+          - not_null
+      - name: valid_to
+        description: "Exclusive end timestamp of version validity (NULL for current version)."
+      - name: is_current_version
+        description: "True when this row represents the latest active version of the EAN."
+        data_tests:
+          - not_null
+
+  - name: fct_sales_price_compliance
+    description: >
+      Daily-partitioned fact table auditing each POS medication sale against the
+      exact ANVISA CMED PMC and PF effective on the sale date for the branch's
+      state ICMS rate via point-in-time SCD Type 2 join.
+    columns:
+      - name: sale_id
+        description: "Unique POS sale identifier (guarantees zero fan-out in the temporal join)."
+        data_tests:
+          - not_null
+          - unique
+      - name: sale_date
+        description: "Calendar date of the POS sale (partition key)."
+        data_tests:
+          - not_null
+      - name: store_id
+        description: "Pharmacy branch identifier."
+        data_tests:
+          - not_null
+      - name: store_state
+        description: "Brazilian state code (UF) of the selling branch."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["SC", "SP", "RJ", "MA"]
+      - name: icms_rate
+        description: "State ICMS tax rate applied to the sale."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [17, 18, 20, 22]
+                quote: false
+      - name: unit_sale_price
+        description: "Unit price charged to the consumer at POS."
+        data_tests:
+          - not_null
+      - name: pmc_applicable
+        description: "Effective CMED Maximum Consumer Price (PMC) on the sale date and ICMS rate."
+      - name: pf_applicable
+        description: "Effective CMED Factory Price (PF) on the sale date and ICMS rate."
+      - name: price_diff_vs_pmc
+        description: "Difference between unit_sale_price and pmc_applicable (positive indicates overcharge)."
+      - name: is_above_pmc
+        description: "True when unit_sale_price strictly exceeds the effective PMC."
+        data_tests:
+          - not_null
+      - name: is_discontinued_ean
+        description: "True when the sold EAN had no active CMED version effective on the sale date."
+        data_tests:
+          - not_null
+      - name: gross_margin_vs_pf_pct
+        description: "Gross margin percentage relative to effective Factory Price (PF)."
+
+  - name: mart_compliance_summary_by_store
+    description: >
+      Executive compliance summary aggregated by month, pharmacy branch, and state,
+      tracking PMC violation rates, total overcharge amounts, discontinued EAN sales,
+      and average gross margin relative to PF.
+    columns:
+      - name: store_month_sk
+        description: "Unique key combining sale_month and store_id."
+        data_tests:
+          - not_null
+          - unique
+      - name: sale_month
+        description: "Sales month in YYYY-MM format."
+        data_tests:
+          - not_null
+      - name: store_id
+        description: "Pharmacy branch identifier."
+        data_tests:
+          - not_null
+      - name: store_state
+        description: "Brazilian state code (UF)."
+        data_tests:
+          - not_null
+      - name: total_sales
+        description: "Total POS transactions in the period."
+        data_tests:
+          - not_null
+      - name: above_pmc_sales_count
+        description: "Number of transactions sold above the effective PMC."
+        data_tests:
+          - not_null
+      - name: discontinued_ean_sales_count
+        description: "Number of transactions selling an EAN discontinued prior to the sale date."
+        data_tests:
+          - not_null
