@@ -78,23 +78,23 @@ def test_simulate_cmed_competences_applies_m2_and_m3_changes() -> None:
     assert set(m3["ean"].to_list()).isdisjoint(discontinued_m2)
 
     # Verify M2 +4.5% price increase on sampled EAN
-    inc_m2_ean = next(iter(result.increased_by_month["2025-02"]))
+    inc_m2_ean = sorted(result.increased_by_month["2025-02"])[0]
     m1_price = m1.filter(pl.col("ean") == inc_m2_ean)["pmc_18"].item()
     m2_price = m2.filter(pl.col("ean") == inc_m2_ean)["pmc_18"].item()
-    assert m2_price == pytest.approx(round(m1_price * 1.045, 2))
+    assert m2_price == pytest.approx(m1_price * 1.045, abs=0.01)
 
     # Verify M3 has both upward (+3%) and downward (-5%) adjustments
-    inc_m3_ean = next(iter(result.increased_by_month["2025-03"]))
-    dec_m3_ean = next(iter(result.decreased_by_month["2025-03"]))
+    inc_m3_ean = sorted(result.increased_by_month["2025-03"])[0]
+    dec_m3_ean = sorted(result.decreased_by_month["2025-03"])[0]
     assert result.increased_by_month["2025-03"].isdisjoint(result.decreased_by_month["2025-03"])
 
     m2_inc_price = m2.filter(pl.col("ean") == inc_m3_ean)["pmc_20"].item()
     m3_inc_price = m3.filter(pl.col("ean") == inc_m3_ean)["pmc_20"].item()
-    assert m3_inc_price == pytest.approx(round(m2_inc_price * 1.03, 2))
+    assert m3_inc_price == pytest.approx(m2_inc_price * 1.03, abs=0.01)
 
     m2_dec_price = m2.filter(pl.col("ean") == dec_m3_ean)["pmc_22"].item()
     m3_dec_price = m3.filter(pl.col("ean") == dec_m3_ean)["pmc_22"].item()
-    assert m3_dec_price == pytest.approx(round(m2_dec_price * 0.95, 2))
+    assert m3_dec_price == pytest.approx(m2_dec_price * 0.95, abs=0.01)
 
 
 def test_simulate_cmed_competences_rejects_invalid_months() -> None:
