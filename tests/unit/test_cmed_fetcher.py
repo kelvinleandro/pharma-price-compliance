@@ -5,7 +5,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from cmed_compliance.ingestion.cmed_fetcher import CmedFetchError, fetch_cmed_csv
+from cmed_compliance.ingestion.cmed_fetcher import (
+    CmedFetchError,
+    fetch_cmed_csv,
+    fetch_cmed_csv_with_metadata,
+)
 
 
 def test_fetch_cmed_csv_streams_to_output(tmp_path: Path) -> None:
@@ -104,3 +108,24 @@ def test_fetch_cmed_csv_offline_mode_uses_fallback_without_http(tmp_path: Path) 
 def test_fetch_cmed_csv_offline_mode_requires_fallback(tmp_path: Path) -> None:
     with pytest.raises(CmedFetchError, match="Offline mode requires a fallback_path"):
         fetch_cmed_csv(output_path=tmp_path / "dest.csv", offline=True)
+
+
+def test_fetch_cmed_csv_with_metadata_parses_last_modified(tmp_path: Path) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=b"EAN 1;PRODUTO\n7891234567890;DIPIRONA\n",
+            headers={"Last-Modified": "Mon, 06 Apr 2026 14:30:00 GMT"},
+        )
+
+    output_path = tmp_path / "TA_PRECO_MEDICAMENTO.csv"
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        result = fetch_cmed_csv_with_metadata(
+            output_path=output_path,
+            url="https://example.test/TA_PRECO_MEDICAMENTO.csv",
+            client=client,
+        )
+
+    assert result.path == output_path
+    assert result.last_modified is not None
+    assert result.last_modified.strftime("%Y-%m") == "2026-04"
