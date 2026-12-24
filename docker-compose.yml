@@ -1,0 +1,109 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: pharma-price-compliance-airflow:3.4.1-py3.12
+  environment: &airflow-common-env
+    # Airflow 3 core (LocalExecutor — lean local stack without Celery/Redis)
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: "http://airflow-apiserver:8080/execution/"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    AIRFLOW__API_AUTH__JWT_SECRET: "${AIRFLOW_JWT_SECRET:-local-dev-jwt-secret-change-me}"
+    AIRFLOW__API_AUTH__JWT_ISSUER: "airflow"
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    AIRFLOW__COSMOS__ENABLE_CACHE: "true"
+
+    # GCP & BigQuery settings (sourced from local .env; SA JSON mounted read-only)
+    GCP_PROJECT_ID: "${GCP_PROJECT_ID}"
+    GCP_GCS_BUCKET: "${GCP_GCS_BUCKET}"
+    BQ_LOCATION: "${BQ_LOCATION:-southamerica-east1}"
+    BQ_DATASET_BRONZE: "${BQ_DATASET_BRONZE:-bronze_cmed}"
+    BQ_DATASET_SNAPSHOTS: "${BQ_DATASET_SNAPSHOTS:-snapshots_cmed}"
+    BQ_DATASET_SILVER: "${BQ_DATASET_SILVER:-silver_cmed}"
+    BQ_DATASET_GOLD: "${BQ_DATASET_GOLD:-gold_cmed}"
+    BQ_DATASET_AUDIT: "${BQ_DATASET_AUDIT:-audit_cmed}"
+    CMED_ANVISA_URL: "${CMED_ANVISA_URL:-https://dados.anvisa.gov.br/dados/TA_PRECO_MEDICAMENTO.csv}"
+    SIMULATION_SEED: "${SIMULATION_SEED:-42}"
+    GOOGLE_APPLICATION_CREDENTIALS: "/opt/airflow/secrets/gcp-sa.json"
+    AIRFLOW_CONN_GOOGLE_CLOUD_DEFAULT: "google-cloud-platform://?extra__google_cloud_platform__key_path=%2Fopt%2Fairflow%2Fsecrets%2Fgcp-sa.json&extra__google_cloud_platform__project=${GCP_PROJECT_ID}"
+
+    # dbt + Astronomer Cosmos paths inside container
+    DBT_PROJECT_DIR: "/opt/airflow/dbt_project"
+    DBT_PROFILES_DIR: "/opt/airflow/dbt_project"
+    DBT_EXECUTABLE_PATH: "/opt/airflow/dbt_venv/bin/dbt"
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./dbt_project:/opt/airflow/dbt_project
+    - ./src:/opt/airflow/app/src:ro
+    - ./secrets/gcp-sa.json:/opt/airflow/secrets/gcp-sa.json:ro
+    - ./logs:/opt/airflow/logs
+  user: "${AIRFLOW_UID:-50000}:0"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow-common
+    command: ["db", "migrate"]
+    restart: "no"
+
+  airflow-apiserver:
+    <<: *airflow-common
+    command: ["api-server"]
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: ["scheduler"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: ["dag-processor"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  postgres-db-volume:
