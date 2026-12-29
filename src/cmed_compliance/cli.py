@@ -1,4 +1,4 @@
-"""Command-line interface for CMED fetching, deterministic simulation, and GCS upload."""
+"""Command-line interface for CMED fetching, deterministic simulation, and OneLake upload."""
 
 import argparse
 import shutil
@@ -9,11 +9,11 @@ from cmed_compliance.config import get_settings
 from cmed_compliance.ingestion.cmed_cleaner import clean_cmed_csv
 from cmed_compliance.ingestion.cmed_fetcher import fetch_cmed_csv
 from cmed_compliance.ingestion.cmed_simulator import DEFAULT_MONTHS, simulate_cmed_competences
-from cmed_compliance.ingestion.gcs_uploader import (
-    bronze_cmed_blob_path,
-    bronze_sales_blob_path,
-    landing_cmed_blob_path,
-    upload_staged_directory_to_gcs,
+from cmed_compliance.ingestion.onelake_uploader import (
+    bronze_cmed_relative_path,
+    bronze_sales_relative_path,
+    landing_cmed_relative_path,
+    upload_staged_directory_to_onelake,
 )
 from cmed_compliance.ingestion.sales_simulator import DEFAULT_SALES_PER_DAY, simulate_daily_sales
 
@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Create the argument parser for `python -m cmed_compliance.cli`."""
     parser = argparse.ArgumentParser(
         prog="cmed-compliance",
-        description="CMED price compliance ingestion, simulation, and GCS upload CLI.",
+        description="CMED price compliance ingestion, simulation, and OneLake upload CLI.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -81,18 +81,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--output-dir",
         type=Path,
         default=Path("data/staged"),
-        help="Local staging directory mirroring GCS landing/ and bronze/ paths.",
+        help="Local staging directory mirroring Lakehouse Files/landing/ and Files/bronze/ paths.",
     )
 
     upload_parser = subparsers.add_parser(
-        "upload-gcs",
-        help="Upload staged landing CSV and bronze Parquet partitions to GCS.",
+        "upload-onelake",
+        help="Upload staged landing CSV and bronze Parquet partitions to Microsoft Fabric OneLake.",
     )
     upload_parser.add_argument(
-        "--bucket",
+        "--workspace",
         type=str,
         default=None,
-        help="Target GCS bucket name (defaults to GCP_GCS_BUCKET).",
+        help="Target Fabric workspace name (defaults to FABRIC_WORKSPACE_NAME).",
+    )
+    upload_parser.add_argument(
+        "--lakehouse",
+        type=str,
+        default=None,
+        help="Target Fabric lakehouse name (defaults to FABRIC_LAKEHOUSE_NAME).",
     )
     upload_parser.add_argument(
         "--input-dir",
@@ -123,28 +129,28 @@ def _run_generate_all(args: argparse.Namespace) -> int:
     months: list[str] = list(args.months)
     output_dir: Path = args.output_dir
 
-    # Stage immutable raw CSV in landing zone for M1
-    landing_target = output_dir / landing_cmed_blob_path(months[0], filename=args.source_csv.name)
+    landing_target = output_dir / landing_cmed_relative_path(
+        months[0],
+        filename=args.source_csv.name,
+    )
     landing_target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(args.source_csv, landing_target)
 
-    # Clean M1 and simulate monthly CMED competences
     base_df = clean_cmed_csv(args.source_csv, reference_month=months[0])
     cmed_result = simulate_cmed_competences(base_df, months=months, seed=seed)
 
     for month, df in cmed_result.competences.items():
-        parquet_path = output_dir / bronze_cmed_blob_path(month)
+        parquet_path = output_dir / bronze_cmed_relative_path(month)
         parquet_path.parent.mkdir(parents=True, exist_ok=True)
         df.write_parquet(parquet_path)
 
-    # Simulate daily POS sales across all months
     sales_result = simulate_daily_sales(
         cmed_result,
         sales_per_day=args.sales_per_day,
         seed=seed,
     )
     for sale_date, day_df in sales_result.daily_sales.items():
-        parquet_path = output_dir / bronze_sales_blob_path(sale_date)
+        parquet_path = output_dir / bronze_sales_relative_path(sale_date)
         parquet_path.parent.mkdir(parents=True, exist_ok=True)
         day_df.write_parquet(parquet_path)
 
@@ -158,18 +164,25 @@ def _run_generate_all(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_upload_gcs(args: argparse.Namespace) -> int:
+def _run_upload_onelake(args: argparse.Namespace) -> int:
     settings = get_settings()
-    bucket = args.bucket or settings.gcp_gcs_bucket
-    if not bucket:
-        raise ValueError("GCS bucket must be provided via --bucket or GCP_GCS_BUCKET env var.")
+    workspace = args.workspace or settings.fabric_workspace_name
+    lakehouse = args.lakehouse or settings.fabric_lakehouse_name
+    if not workspace or not lakehouse:
+        raise ValueError(
+            "Both workspace and lakehouse must be provided via CLI flags or "
+            "FABRIC_WORKSPACE_NAME / FABRIC_LAKEHOUSE_NAME env vars."
+        )
 
-    uris = upload_staged_directory_to_gcs(
+    uris = upload_staged_directory_to_onelake(
         base_dir=args.input_dir,
-        bucket_name=bucket,
-        project_id=settings.gcp_project_id or None,
+        workspace_name=workspace,
+        lakehouse_name=lakehouse,
+        tenant_id=settings.azure_tenant_id or None,
+        client_id=settings.azure_client_id or None,
+        client_secret=settings.azure_client_secret or None,
     )
-    print(f"Uploaded {len(uris)} objects to gs://{bucket}/")
+    print(f"Uploaded {len(uris)} objects to OneLake ({workspace}/{lakehouse}.Lakehouse/Files/)")
     return 0
 
 
@@ -182,8 +195,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_fetch(args)
     if args.command == "generate-all":
         return _run_generate_all(args)
-    if args.command == "upload-gcs":
-        return _run_upload_gcs(args)
+    if args.command == "upload-onelake":
+        return _run_upload_onelake(args)
 
     parser.error(f"Unknown command: {args.command}")
     return 2
