@@ -2,7 +2,7 @@
     config(
         severity='warn',
         store_failures=true,
-        schema=env_var('BQ_DATASET_AUDIT', 'audit_cmed'),
+        schema=env_var('FABRIC_SCHEMA_AUDIT', 'audit_cmed'),
     )
 }}
 
@@ -20,6 +20,6 @@ select
     unit_sale_price,
     pmc_applicable,
     price_diff_vs_pmc,
-    round(price_diff_vs_pmc * quantity, 2) as total_overcharge_amount
+    cast(round(price_diff_vs_pmc * quantity, 2) as decimal(18, 2)) as total_overcharge_amount
 from {{ ref('fct_sales_price_compliance') }}
-where is_above_pmc is true
+where is_above_pmc = 1

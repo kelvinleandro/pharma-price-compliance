@@ -16,15 +16,15 @@ clean-targets:
 models:
   cmed_compliance:
     silver:
-      +schema: "{{ env_var('BQ_DATASET_SILVER', 'silver_cmed') }}"
+      +schema: "{{ env_var('FABRIC_SCHEMA_SILVER', 'silver_cmed') }}"
       +materialized: view
     gold:
-      +schema: "{{ env_var('BQ_DATASET_GOLD', 'gold_cmed') }}"
+      +schema: "{{ env_var('FABRIC_SCHEMA_GOLD', 'gold_cmed') }}"
       +materialized: table
 
 snapshots:
   cmed_compliance:
-    +target_schema: "{{ env_var('BQ_DATASET_SNAPSHOTS', 'snapshots_cmed') }}"
+    +target_schema: "{{ env_var('FABRIC_SCHEMA_SNAPSHOTS', 'snapshots_cmed') }}"
 
 tests:
-  +schema: "{{ env_var('BQ_DATASET_AUDIT', 'audit_cmed') }}"
+  +schema: "{{ env_var('FABRIC_SCHEMA_AUDIT', 'audit_cmed') }}"

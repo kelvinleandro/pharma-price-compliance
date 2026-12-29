@@ -22,7 +22,7 @@ unpivoted as (
         restricao_hospitalar,
         reference_month,
         reference_date,
-        cast({{ rate }} as int64) as icms_rate,
+        cast({{ rate }} as bigint) as icms_rate,
         pf_sem_impostos,
         pf_{{ rate }} as pf_applicable,
         pmc_{{ rate }} as pmc_applicable,

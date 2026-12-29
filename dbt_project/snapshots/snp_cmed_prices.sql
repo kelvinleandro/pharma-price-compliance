@@ -2,7 +2,7 @@
 
 {{
     config(
-        target_schema=env_var('BQ_DATASET_SNAPSHOTS', 'snapshots_cmed'),
+        target_schema=env_var('FABRIC_SCHEMA_SNAPSHOTS', 'snapshots_cmed'),
         unique_key='ean',
         strategy='timestamp',
         updated_at='reference_timestamp',
@@ -31,7 +31,7 @@ select
     restricao_hospitalar,
     reference_month,
     reference_date,
-    cast(reference_date as timestamp) as reference_timestamp,
+    cast(reference_date as datetime2(6)) as reference_timestamp,
     is_active
 from {{ source('bronze_cmed', 'raw_cmed_prices') }}
 

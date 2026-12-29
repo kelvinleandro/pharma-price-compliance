@@ -2,7 +2,7 @@
     config(
         severity='warn',
         store_failures=true,
-        schema=env_var('BQ_DATASET_AUDIT', 'audit_cmed'),
+        schema=env_var('FABRIC_SCHEMA_AUDIT', 'audit_cmed'),
     )
 }}
 
@@ -18,4 +18,4 @@ select
     unit_sale_price,
     total_sale_amount
 from {{ ref('fct_sales_price_compliance') }}
-where is_discontinued_ean is true
+where is_discontinued_ean = 1

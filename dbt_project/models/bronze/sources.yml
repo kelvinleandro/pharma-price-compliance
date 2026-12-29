@@ -2,11 +2,11 @@ version: 2
 
 sources:
   - name: bronze_cmed
-    description: "Raw typed tables loaded from GCS bronze Parquet partitions into BigQuery."
-    schema: "{{ env_var('BQ_DATASET_BRONZE', 'bronze_cmed') }}"
+    description: "Raw typed tables loaded from Microsoft Fabric OneLake bronze Parquet partitions into Fabric Data Warehouse via COPY INTO."
+    schema: "{{ env_var('FABRIC_SCHEMA_BRONZE', 'bronze_cmed') }}"
     tables:
       - name: raw_cmed_prices
-        description: "Monthly ANVISA CMED medication price competence staged from GCS."
+        description: "Monthly ANVISA CMED medication price competence staged from OneLake."
         columns:
           - name: ean
             description: "13-digit EAN barcode uniquely identifying a medication presentation."
