@@ -44,13 +44,14 @@ def test_expected_dag_files_exist_and_parse_cleanly() -> None:
 
         assert "tags" in keywords, f"{filename} must define tags"
         tags = ast.literal_eval(keywords["tags"])
-        assert isinstance(tags, list) and len(tags) >= 3
+        assert isinstance(tags, list) and "fabric" in tags
 
         assert "max_active_runs" in keywords
         assert ast.literal_eval(keywords["max_active_runs"]) == 1
 
         assert "DbtTaskGroup" in source, f"{filename} must use Astronomer Cosmos DbtTaskGroup"
-        assert "gcp-sa.json" not in source, f"{filename} must not hardcode credential filenames"
+        assert "gcp-sa.json" not in source, f"{filename} must not reference legacy GCP credentials"
+        assert "GCSToBigQueryOperator" not in source, f"{filename} must not reference GCP operators"
 
 
 def test_airflowignore_excludes_common_helpers() -> None:
@@ -60,11 +61,19 @@ def test_airflowignore_excludes_common_helpers() -> None:
     assert "common/" in entries
 
 
-def test_daily_dag_uses_gcs_sensor_and_idempotent_delete_append() -> None:
+def test_cmed_dag_uses_onelake_and_fabric_loader() -> None:
+    source = (DAGS_DIR / "cmed_catalog_ingestion.py").read_text(encoding="utf-8")
+    assert "fetch_cmed_csv_with_metadata" in source
+    assert "upload_dataframe_parquet_to_onelake" in source
+    assert "load_cmed_competence_to_bronze" in source
+
+
+def test_daily_dag_uses_onelake_sensor_and_fabric_idempotent_loader() -> None:
     source = (DAGS_DIR / "pos_sales_compliance_daily.py").read_text(encoding="utf-8")
-    assert "GCSObjectExistenceSensor" in source
-    assert "DELETE FROM" in source
-    assert 'write_disposition="WRITE_APPEND"' in source
+    assert "@task.sensor" in source
+    assert 'mode="reschedule"' in source
+    assert "onelake_file_exists" in source
+    assert "load_daily_sales_to_bronze" in source
 
 
 @pytest.mark.skipif(
@@ -87,11 +96,10 @@ def test_dagbag_loads_without_import_errors_or_cycles() -> None:
 
     cmed_tasks = set(dagbag.dags["cmed_catalog_ingestion"].task_ids)
     assert "prepare_cmed_bronze_object" in cmed_tasks
-    assert "load_cmed_to_bigquery_bronze" in cmed_tasks
+    assert "load_cmed_to_fabric_bronze" in cmed_tasks
     assert any(task_id.startswith("dbt_cmed_scd2.") for task_id in cmed_tasks)
 
     sales_tasks = set(dagbag.dags["pos_sales_compliance_daily"].task_ids)
     assert "wait_for_daily_sales_file" in sales_tasks
-    assert "delete_existing_sales_partition" in sales_tasks
-    assert "load_daily_sales_to_bronze" in sales_tasks
+    assert "load_daily_sales_to_fabric_bronze" in sales_tasks
     assert any(task_id.startswith("dbt_sales_compliance.") for task_id in sales_tasks)

@@ -1,19 +1,12 @@
-"""Monthly CMED catalog ingestion DAG: ANVISA/GCS -> BigQuery Bronze -> Cosmos dbt SCD2."""
+"""Monthly CMED catalog ingestion DAG: ANVISA/OneLake -> Fabric Bronze -> Cosmos dbt SCD2."""
 
-import os
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from airflow.providers.google.cloud.transfers.gcs_to_bigquery import GCSToBigQueryOperator
 from airflow.sdk import DAG, Param, task
 from common.cosmos_config import get_execution_config, get_profile_config, get_project_config
 from cosmos import DbtTaskGroup, LoadMode, RenderConfig, TestBehavior
-
-GCP_PROJECT_ID = os.environ.get("GCP_PROJECT_ID", "")
-GCP_GCS_BUCKET = os.environ.get("GCP_GCS_BUCKET", "")
-BQ_LOCATION = os.environ.get("BQ_LOCATION", "southamerica-east1")
-BQ_DATASET_BRONZE = os.environ.get("BQ_DATASET_BRONZE", "bronze_cmed")
 
 DEFAULT_ARGS = {
     "owner": "data-engineering",
@@ -25,23 +18,24 @@ with DAG(
     dag_id="cmed_catalog_ingestion",
     description=(
         "Ingests monthly ANVISA CMED prices (live download or backfill competence) "
-        "into GCS & BigQuery Bronze, then updates SCD Type 2 snapshot and Silver models via Cosmos."
+        "into OneLake & Fabric Warehouse Bronze, then updates SCD Type 2 snapshot "
+        "and Silver models via Astronomer Cosmos."
     ),
     default_args=DEFAULT_ARGS,
-    start_date=datetime(2026, 12, 1),
+    start_date=datetime(2026, 3, 1),
     schedule="@monthly",
     catchup=False,
     max_active_runs=1,
-    tags=["cmed", "anvisa", "scd2", "cosmos", "dbt"],
+    tags=["cmed", "anvisa", "scd2", "fabric", "cosmos", "dbt"],
     params={
         "mode": Param(
-            default="live",
+            default="backfill",
             type="string",
             enum=["backfill", "live"],
             description=(
-                "'backfill' loads an already-staged competence Parquet from GCS; "
-                "'live' downloads TA_PRECO_MEDICAMENTO.csv from ANVISA, archives to landing/, "
-                "cleans with Polars, and uploads to bronze/."
+                "'backfill' loads an already-staged competence Parquet from OneLake; "
+                "'live' downloads TA_PRECO_MEDICAMENTO.csv from ANVISA, archives to "
+                "Files/landing/, cleans with Polars, and uploads to Files/bronze/."
             ),
         ),
         "reference_month": Param(
@@ -65,17 +59,16 @@ with DAG(
         from cmed_compliance.config import get_settings
         from cmed_compliance.ingestion.cmed_cleaner import clean_cmed_csv, parse_reference_month
         from cmed_compliance.ingestion.cmed_fetcher import fetch_cmed_csv_with_metadata
-        from cmed_compliance.ingestion.gcs_uploader import (
-            bronze_cmed_blob_path,
-            landing_cmed_blob_path,
-            upload_dataframe_parquet_to_gcs,
-            upload_file_to_gcs,
+        from cmed_compliance.ingestion.onelake_uploader import (
+            bronze_cmed_relative_path,
+            landing_cmed_relative_path,
+            upload_dataframe_parquet_to_onelake,
+            upload_file_to_onelake,
         )
 
         settings = get_settings()
-        bucket = settings.gcp_gcs_bucket or GCP_GCS_BUCKET
-        if not bucket:
-            raise ValueError("GCP_GCS_BUCKET must be configured in the environment.")
+        if not settings.fabric_workspace_name or not settings.fabric_lakehouse_name:
+            raise ValueError("FABRIC_WORKSPACE_NAME and FABRIC_LAKEHOUSE_NAME must be configured.")
 
         override_month = (params.get("reference_month") or "").strip()
         fallback_month = (
@@ -83,7 +76,7 @@ with DAG(
             if logical_date is not None
             else datetime.now().strftime("%Y-%m")
         )
-        mode = params.get("mode", "backfill")
+        mode = params.get("mode") or "backfill"
 
         if mode == "live":
             with tempfile.TemporaryDirectory(prefix="cmed_live_") as tmp_dir:
@@ -100,41 +93,60 @@ with DAG(
                     reference_month = fallback_month
 
                 parse_reference_month(reference_month)
-                bronze_blob = bronze_cmed_blob_path(reference_month)
 
-                upload_file_to_gcs(
+                upload_file_to_onelake(
                     local_path=csv_path,
-                    bucket_name=bucket,
-                    blob_path=landing_cmed_blob_path(reference_month),
-                    project_id=settings.gcp_project_id or None,
-                    content_type="text/csv",
+                    workspace_name=settings.fabric_workspace_name,
+                    lakehouse_name=settings.fabric_lakehouse_name,
+                    relative_path=landing_cmed_relative_path(reference_month),
+                    tenant_id=settings.azure_tenant_id or None,
+                    client_id=settings.azure_client_id or None,
+                    client_secret=settings.azure_client_secret or None,
                 )
                 cleaned_df = clean_cmed_csv(csv_path, reference_month=reference_month)
-                upload_dataframe_parquet_to_gcs(
+                upload_dataframe_parquet_to_onelake(
                     df=cleaned_df,
-                    bucket_name=bucket,
-                    blob_path=bronze_blob,
-                    project_id=settings.gcp_project_id or None,
+                    workspace_name=settings.fabric_workspace_name,
+                    lakehouse_name=settings.fabric_lakehouse_name,
+                    relative_path=bronze_cmed_relative_path(reference_month),
+                    tenant_id=settings.azure_tenant_id or None,
+                    client_id=settings.azure_client_id or None,
+                    client_secret=settings.azure_client_secret or None,
                 )
-            return bronze_blob
+            return reference_month
 
         reference_month = override_month or fallback_month
         parse_reference_month(reference_month)
-        return bronze_cmed_blob_path(reference_month)
+        return reference_month
 
-    bronze_blob_path = prepare_cmed_bronze_object()
+    @task(task_id="load_cmed_to_fabric_bronze")
+    def load_cmed_to_fabric_bronze(reference_month: str) -> str:
+        """Load the monthly CMED Parquet from OneLake into Fabric Warehouse via COPY INTO."""
+        from cmed_compliance.config import get_settings
+        from cmed_compliance.ingestion.fabric_warehouse_loader import (
+            connect_fabric_warehouse,
+            load_cmed_competence_to_bronze,
+        )
 
-    load_cmed_to_bigquery_bronze = GCSToBigQueryOperator(
-        task_id="load_cmed_to_bigquery_bronze",
-        bucket=GCP_GCS_BUCKET,
-        source_objects=[bronze_blob_path],
-        destination_project_dataset_table=f"{GCP_PROJECT_ID}.{BQ_DATASET_BRONZE}.raw_cmed_prices",
-        source_format="PARQUET",
-        write_disposition="WRITE_TRUNCATE",
-        create_disposition="CREATE_IF_NEEDED",
-        location=BQ_LOCATION,
-        gcp_conn_id="google_cloud_default",
-    )
+        settings = get_settings()
+        conn = connect_fabric_warehouse(
+            server=settings.fabric_warehouse_server,
+            database=settings.fabric_warehouse_db,
+            driver=settings.fabric_odbc_driver,
+            tenant_id=settings.azure_tenant_id or None,
+            client_id=settings.azure_client_id or None,
+            client_secret=settings.azure_client_secret or None,
+        )
+        try:
+            return load_cmed_competence_to_bronze(
+                connection=conn,
+                workspace_name=settings.fabric_workspace_name,
+                lakehouse_name=settings.fabric_lakehouse_name,
+                reference_month=reference_month,
+                bronze_schema=settings.fabric_schema_bronze,
+            )
+        finally:
+            conn.close()
 
     dbt_cmed_scd2 = DbtTaskGroup(
         group_id="dbt_cmed_scd2",
@@ -149,4 +161,6 @@ with DAG(
         default_args=DEFAULT_ARGS,
     )
 
-    bronze_blob_path >> load_cmed_to_bigquery_bronze >> dbt_cmed_scd2
+    resolved_month = prepare_cmed_bronze_object()
+    bronze_load = load_cmed_to_fabric_bronze(resolved_month)
+    bronze_load >> dbt_cmed_scd2
