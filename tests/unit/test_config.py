@@ -15,34 +15,45 @@ from cmed_compliance.schemas import (
 
 def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     for var in (
-        "GCP_PROJECT_ID",
-        "GCP_GCS_BUCKET",
-        "BQ_LOCATION",
-        "GOOGLE_APPLICATION_CREDENTIALS",
+        "AZURE_TENANT_ID",
+        "AZURE_CLIENT_ID",
+        "AZURE_CLIENT_SECRET",
+        "FABRIC_WORKSPACE_NAME",
+        "FABRIC_LAKEHOUSE_NAME",
+        "FABRIC_WAREHOUSE_SERVER",
+        "FABRIC_WAREHOUSE_DB",
+        "FABRIC_ODBC_DRIVER",
         "SIMULATION_SEED",
     ):
         monkeypatch.delenv(var, raising=False)
 
     settings = Settings(_env_file=None)
 
-    assert settings.bq_location == "southamerica-east1"
-    assert settings.bq_dataset_bronze == "bronze_cmed"
-    assert settings.bq_dataset_snapshots == "snapshots_cmed"
-    assert settings.bq_dataset_silver == "silver_cmed"
-    assert settings.bq_dataset_gold == "gold_cmed"
-    assert settings.bq_dataset_audit == "audit_cmed"
+    assert settings.fabric_odbc_driver == "ODBC Driver 18 for SQL Server"
+    assert settings.fabric_schema_bronze == "bronze_cmed"
+    assert settings.fabric_schema_snapshots == "snapshots_cmed"
+    assert settings.fabric_schema_silver == "silver_cmed"
+    assert settings.fabric_schema_gold == "gold_cmed"
+    assert settings.fabric_schema_audit == "audit_cmed"
     assert settings.simulation_seed == 42
 
 
 def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GCP_PROJECT_ID", "demo-pharma-project")
-    monkeypatch.setenv("GCP_GCS_BUCKET", "demo-pharma-bucket")
+    monkeypatch.setenv("FABRIC_WORKSPACE_NAME", "ws-pharma-compliance")
+    monkeypatch.setenv("FABRIC_LAKEHOUSE_NAME", "lh_pharma_cmed")
+    monkeypatch.setenv(
+        "FABRIC_WAREHOUSE_SERVER",
+        "demo.datawarehouse.fabric.microsoft.com",
+    )
+    monkeypatch.setenv("FABRIC_WAREHOUSE_DB", "wh_pharma_cmed")
     monkeypatch.setenv("SIMULATION_SEED", "99")
 
     settings = get_settings()
 
-    assert settings.gcp_project_id == "demo-pharma-project"
-    assert settings.gcp_gcs_bucket == "demo-pharma-bucket"
+    assert settings.fabric_workspace_name == "ws-pharma-compliance"
+    assert settings.fabric_lakehouse_name == "lh_pharma_cmed"
+    assert settings.fabric_warehouse_server == "demo.datawarehouse.fabric.microsoft.com"
+    assert settings.fabric_warehouse_db == "wh_pharma_cmed"
     assert settings.simulation_seed == 99
 
 

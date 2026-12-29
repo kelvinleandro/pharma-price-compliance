@@ -1,16 +1,17 @@
 [project]
 name = "pharma-price-compliance"
 version = "0.1.0"
-description = "End-to-end CMED/ANVISA pharmaceutical price compliance audit pipeline with SCD Type 2."
+description = "End-to-end CMED/ANVISA pharmaceutical price compliance audit pipeline with SCD Type 2 on Microsoft Fabric."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "google-cloud-bigquery>=3.27.0",
-    "google-cloud-storage>=2.19.0",
+    "azure-identity>=1.19.0",
+    "azure-storage-file-datalake>=12.18.0",
     "httpx>=0.28.0",
     "polars>=1.20.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
+    "pyodbc>=5.2.0",
     "tzdata>=2024.1; sys_platform == 'win32'",
 ]
 
@@ -20,7 +21,7 @@ dev = [
     "ruff>=0.9.0",
 ]
 dbt = [
-    "dbt>=2.0.0",
+    "dbt-fabric>=1.9.0",
 ]
 
 [build-system]

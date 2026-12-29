@@ -1,12 +1,10 @@
 """Typed application settings loaded from environment variables."""
 
-from pathlib import Path
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime configuration for CMED compliance ingestion and warehouse targets."""
+    """Runtime configuration for CMED compliance ingestion and Microsoft Fabric targets."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -14,16 +12,21 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    gcp_project_id: str = ""
-    gcp_gcs_bucket: str = ""
-    bq_location: str = "southamerica-east1"
-    google_application_credentials: Path | None = None
+    azure_tenant_id: str = ""
+    azure_client_id: str = ""
+    azure_client_secret: str = ""
 
-    bq_dataset_bronze: str = "bronze_cmed"
-    bq_dataset_snapshots: str = "snapshots_cmed"
-    bq_dataset_silver: str = "silver_cmed"
-    bq_dataset_gold: str = "gold_cmed"
-    bq_dataset_audit: str = "audit_cmed"
+    fabric_workspace_name: str = ""
+    fabric_lakehouse_name: str = ""
+    fabric_warehouse_server: str = ""
+    fabric_warehouse_db: str = ""
+    fabric_odbc_driver: str = "ODBC Driver 18 for SQL Server"
+
+    fabric_schema_bronze: str = "bronze_cmed"
+    fabric_schema_snapshots: str = "snapshots_cmed"
+    fabric_schema_silver: str = "silver_cmed"
+    fabric_schema_gold: str = "gold_cmed"
+    fabric_schema_audit: str = "audit_cmed"
 
     cmed_anvisa_url: str = "https://dados.anvisa.gov.br/dados/TA_PRECO_MEDICAMENTO.csv"
     simulation_seed: int = 42
