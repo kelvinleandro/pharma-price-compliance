@@ -29,7 +29,11 @@ This guide walks through the **Microsoft Fabric** and **Microsoft Entra ID** set
 3. Inside the same Workspace, create a **Data Warehouse** (e.g., `wh_cmed_compliance`).
    - Open the Warehouse **Settings → SQL endpoint** and copy the **SQL connection string** (`<id>.datawarehouse.fabric.microsoft.com`).
    - The pipeline will manage 5 schemas inside this Warehouse: `bronze_cmed`, `snapshots_cmed`, `silver_cmed`, `gold_cmed`, and `audit_cmed`.
-   > **Important:** Always target a **Fabric Data Warehouse** (not a Lakehouse SQL Analytics Endpoint, which is read-only and cannot be materialized by `dbt-fabric`).
+4. **Create a Workspace Identity (required for `COPY INTO` from OneLake):**
+   - Open your Fabric Workspace → **Workspace settings → Workspace identity → + Workspace identity**.
+   - Grant that newly created Workspace Identity the **`Contributor`** role in **Manage access** of the same workspace so `COPY INTO ... WITH (CREDENTIAL = (IDENTITY = 'Workspace Identity'))` can read OneLake Parquet files securely.
+   - Copy the **Workspace GUID** (`FABRIC_WORKSPACE_ID`) and **Lakehouse GUID** (`FABRIC_LAKEHOUSE_ID`) from the browser URL when opening your Lakehouse:
+     `https://app.fabric.microsoft.com/groups/<FABRIC_WORKSPACE_ID>/lakehouses/<FABRIC_LAKEHOUSE_ID>`
 
 ---
 
@@ -58,7 +62,9 @@ AZURE_CLIENT_ID=your-service-principal-client-id
 AZURE_CLIENT_SECRET=your-service-principal-client-secret
 
 FABRIC_WORKSPACE_NAME=pharma-price-compliance
+FABRIC_WORKSPACE_ID=your-fabric-workspace-guid
 FABRIC_LAKEHOUSE_NAME=lh_cmed_compliance
+FABRIC_LAKEHOUSE_ID=your-fabric-lakehouse-guid
 FABRIC_WAREHOUSE_SERVER=your-endpoint.datawarehouse.fabric.microsoft.com
 FABRIC_WAREHOUSE_DB=wh_cmed_compliance
 FABRIC_ODBC_DRIVER="ODBC Driver 18 for SQL Server"

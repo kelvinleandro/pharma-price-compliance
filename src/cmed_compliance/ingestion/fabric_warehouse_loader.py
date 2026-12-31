@@ -9,10 +9,10 @@ import pyodbc
 
 from cmed_compliance.ingestion.cmed_cleaner import parse_reference_month
 from cmed_compliance.ingestion.onelake_uploader import (
+    ONELAKE_ACCOUNT_URL,
     bronze_cmed_relative_path,
     bronze_sales_relative_path,
     build_azure_credential,
-    onelake_https_uri,
 )
 
 SQL_COPT_SS_ACCESS_TOKEN: Final[int] = 1256
@@ -126,19 +126,29 @@ def _ensure_sales_table_sql(schema: str) -> str:
     """
 
 
+def onelake_copy_into_uri(workspace_id: str, lakehouse_id: str, relative_path: str) -> str:
+    """Build the GUID-based OneLake HTTPS URI required by Fabric Warehouse COPY INTO."""
+    clean_ws = workspace_id.strip("/")
+    clean_lh = lakehouse_id.strip("/")
+    if not clean_ws or not clean_lh:
+        raise ValueError("Both workspace_id and lakehouse_id (GUIDs) must be provided.")
+    clean_rel = relative_path.lstrip("/")
+    return f"{ONELAKE_ACCOUNT_URL}/{clean_ws}/{clean_lh}/Files/{clean_rel}"
+
+
 def load_cmed_competence_to_bronze(
     connection: Any,
-    workspace_name: str,
-    lakehouse_name: str,
+    workspace_id: str,
+    lakehouse_id: str,
     reference_month: str,
     bronze_schema: str = "bronze_cmed",
 ) -> str:
     """Truncate raw_cmed_prices and COPY INTO the monthly CMED Parquet from OneLake."""
     parse_reference_month(reference_month)
     safe_schema = _validate_identifier(bronze_schema)
-    source_uri = onelake_https_uri(
-        workspace_name=workspace_name,
-        lakehouse_name=lakehouse_name,
+    source_uri = onelake_copy_into_uri(
+        workspace_id=workspace_id,
+        lakehouse_id=lakehouse_id,
         relative_path=bronze_cmed_relative_path(reference_month),
     )
 
@@ -149,7 +159,8 @@ def load_cmed_competence_to_bronze(
         cursor.execute(f"TRUNCATE TABLE [{safe_schema}].[raw_cmed_prices]")
         cursor.execute(
             f"COPY INTO [{safe_schema}].[raw_cmed_prices] "
-            f"FROM '{source_uri}' WITH (FILE_TYPE = 'PARQUET')"
+            f"FROM '{source_uri}' "
+            "WITH (FILE_TYPE = 'PARQUET', CREDENTIAL = (IDENTITY = 'Workspace Identity'))"
         )
     finally:
         cursor.close()
@@ -159,17 +170,17 @@ def load_cmed_competence_to_bronze(
 
 def load_daily_sales_to_bronze(
     connection: Any,
-    workspace_name: str,
-    lakehouse_name: str,
+    workspace_id: str,
+    lakehouse_id: str,
     sale_date: date,
     bronze_schema: str = "bronze_cmed",
 ) -> str:
     """Idempotently reload one sale_date partition into raw_pos_sales via DELETE + COPY INTO."""
     safe_schema = _validate_identifier(bronze_schema)
     iso_date = sale_date.isoformat()
-    source_uri = onelake_https_uri(
-        workspace_name=workspace_name,
-        lakehouse_name=lakehouse_name,
+    source_uri = onelake_copy_into_uri(
+        workspace_id=workspace_id,
+        lakehouse_id=lakehouse_id,
         relative_path=bronze_sales_relative_path(sale_date),
     )
 
@@ -183,7 +194,8 @@ def load_daily_sales_to_bronze(
         )
         cursor.execute(
             f"COPY INTO [{safe_schema}].[raw_pos_sales] "
-            f"FROM '{source_uri}' WITH (FILE_TYPE = 'PARQUET')"
+            f"FROM '{source_uri}' "
+            "WITH (FILE_TYPE = 'PARQUET', CREDENTIAL = (IDENTITY = 'Workspace Identity'))"
         )
     finally:
         cursor.close()

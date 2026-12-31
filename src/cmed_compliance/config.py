@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     azure_client_secret: str = ""
 
     fabric_workspace_name: str = ""
+    fabric_workspace_id: str = ""
     fabric_lakehouse_name: str = ""
+    fabric_lakehouse_id: str = ""
     fabric_warehouse_server: str = ""
     fabric_warehouse_db: str = ""
     fabric_odbc_driver: str = "ODBC Driver 18 for SQL Server"

@@ -140,8 +140,8 @@ with DAG(
         try:
             return load_cmed_competence_to_bronze(
                 connection=conn,
-                workspace_name=settings.fabric_workspace_name,
-                lakehouse_name=settings.fabric_lakehouse_name,
+                workspace_id=settings.fabric_workspace_id,
+                lakehouse_id=settings.fabric_lakehouse_id,
                 reference_month=reference_month,
                 bronze_schema=settings.fabric_schema_bronze,
             )

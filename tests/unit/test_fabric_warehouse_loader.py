@@ -26,14 +26,15 @@ def test_load_cmed_competence_to_bronze_truncates_and_copies_parquet() -> None:
 
     uri = load_cmed_competence_to_bronze(
         connection=mock_conn,
-        workspace_name="ws-pharma",
-        lakehouse_name="lh_cmed",
+        workspace_id="11111111-1111-1111-1111-111111111111",
+        lakehouse_id="22222222-2222-2222-2222-222222222222",
         reference_month="2026-03",
         bronze_schema="bronze_cmed",
     )
 
     assert uri == (
-        "https://onelake.dfs.fabric.microsoft.com/ws-pharma/lh_cmed.Lakehouse/Files/"
+        "https://onelake.dfs.fabric.microsoft.com/"
+        "11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/Files/"
         "bronze/cmed/reference_month=2026-03/cmed.parquet"
     )
     executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
@@ -43,6 +44,7 @@ def test_load_cmed_competence_to_bronze_truncates_and_copies_parquet() -> None:
     assert executed_sql[2] == "TRUNCATE TABLE [bronze_cmed].[raw_cmed_prices]"
     assert f"COPY INTO [bronze_cmed].[raw_cmed_prices] FROM '{uri}'" in executed_sql[3]
     assert "FILE_TYPE = 'PARQUET'" in executed_sql[3]
+    assert "IDENTITY = 'Workspace Identity'" in executed_sql[3]
     mock_cursor.close.assert_called_once()
 
 
@@ -53,14 +55,15 @@ def test_load_daily_sales_to_bronze_deletes_date_then_copies_parquet() -> None:
 
     uri = load_daily_sales_to_bronze(
         connection=mock_conn,
-        workspace_name="ws-pharma",
-        lakehouse_name="lh_cmed",
+        workspace_id="11111111-1111-1111-1111-111111111111",
+        lakehouse_id="22222222-2222-2222-2222-222222222222",
         sale_date=date(2026, 4, 15),
         bronze_schema="bronze_cmed",
     )
 
     assert uri == (
-        "https://onelake.dfs.fabric.microsoft.com/ws-pharma/lh_cmed.Lakehouse/Files/"
+        "https://onelake.dfs.fabric.microsoft.com/"
+        "11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/Files/"
         "bronze/sales/sale_date=2026-04-15/sales.parquet"
     )
     executed_sql = [call.args[0] for call in mock_cursor.execute.call_args_list]
@@ -73,6 +76,7 @@ def test_load_daily_sales_to_bronze_deletes_date_then_copies_parquet() -> None:
     )
     assert f"COPY INTO [bronze_cmed].[raw_pos_sales] FROM '{uri}'" in executed_sql[3]
     assert "FILE_TYPE = 'PARQUET'" in executed_sql[3]
+    assert "IDENTITY = 'Workspace Identity'" in executed_sql[3]
     mock_cursor.close.assert_called_once()
 
 
@@ -82,8 +86,8 @@ def test_loader_rejects_unsafe_schema_name() -> None:
     with pytest.raises(ValueError, match="Unsafe SQL identifier"):
         load_cmed_competence_to_bronze(
             connection=mock_conn,
-            workspace_name="ws-pharma",
-            lakehouse_name="lh_cmed",
+            workspace_id="11111111-1111-1111-1111-111111111111",
+            lakehouse_id="22222222-2222-2222-2222-222222222222",
             reference_month="2026-03",
             bronze_schema="bronze_cmed; DROP TABLE x",
         )
