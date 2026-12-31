@@ -61,7 +61,7 @@ FABRIC_WORKSPACE_NAME=pharma-price-compliance
 FABRIC_LAKEHOUSE_NAME=lh_cmed_compliance
 FABRIC_WAREHOUSE_SERVER=your-endpoint.datawarehouse.fabric.microsoft.com
 FABRIC_WAREHOUSE_DB=wh_cmed_compliance
-FABRIC_ODBC_DRIVER=ODBC Driver 18 for SQL Server
+FABRIC_ODBC_DRIVER="ODBC Driver 18 for SQL Server"
 
 FABRIC_SCHEMA_BRONZE=bronze_cmed
 FABRIC_SCHEMA_SNAPSHOTS=snapshots_cmed

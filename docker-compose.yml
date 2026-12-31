@@ -37,6 +37,7 @@ x-airflow-common: &airflow-common
     DBT_PROJECT_DIR: "/opt/airflow/dbt_project"
     DBT_PROFILES_DIR: "/opt/airflow/dbt_project"
     DBT_EXECUTABLE_PATH: "/opt/airflow/dbt_venv/bin/dbt"
+    DBT_PARTIAL_PARSE: "false"
   volumes:
     - ./dags:/opt/airflow/dags
     - ./dbt_project:/opt/airflow/dbt_project
