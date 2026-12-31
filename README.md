@@ -1,4 +1,6 @@
 > 🇧🇷 [Leia em Português](README.pt.md)
+>
+> ☁️ **Looking for the Microsoft Fabric implementation?** Check out the [`azure-fabric`](https://github.com/kelvinleandro/pharma-price-compliance/tree/azure-fabric) branch (OneLake + Fabric Data Warehouse + `dbt-fabric`).
 
 # Pharma Price Compliance Audit (CMED / ANVISA) — SCD Type 2
 
